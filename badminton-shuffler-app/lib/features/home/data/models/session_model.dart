@@ -6,6 +6,7 @@ class SessionModel {
   final int totalCourts;
   final int maxPlayers;
   final int currentRound;
+  final String rotationType;
 
   SessionModel({
     required this.id,
@@ -15,11 +16,12 @@ class SessionModel {
     required this.totalCourts,
     required this.maxPlayers,
     required this.currentRound,
+    this.rotationType = 'ROUND_ROBIN',
   });
 
-  factory SessionModel.fromJson(
-    Map<String, dynamic> json,
-  ) {
+  bool get isFcfs => rotationType.toUpperCase() == 'FCFS';
+
+  factory SessionModel.fromJson(Map<String, dynamic> json) {
     return SessionModel(
       id: json["id"],
       title: json["title"] ?? "",
@@ -28,6 +30,7 @@ class SessionModel {
       totalCourts: json["totalCourts"] ?? 0,
       maxPlayers: json["maxPlayers"] ?? 0,
       currentRound: json["currentRound"] ?? 0,
+      rotationType: json["rotationType"] ?? "ROUND_ROBIN",
     );
   }
 }

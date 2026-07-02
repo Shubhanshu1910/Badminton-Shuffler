@@ -17,17 +17,24 @@ class SessionRepository {
         .toList();
   }
 
+  Future<SessionModel> getSession(String id) async {
+    final data = await api.getSession(id);
+    return SessionModel.fromJson(data);
+  }
+
   Future<void> createSession({
     required String title,
     required String description,
     required int totalCourts,
     required int maxPlayers,
+    String rotationType = 'ROUND_ROBIN',
   }) {
     return api.createSession({
       "title": title,
       "description": description,
       "totalCourts": totalCourts,
       "maxPlayers": maxPlayers,
+      "rotationType": rotationType,
     });
   }
 
@@ -36,13 +43,15 @@ class SessionRepository {
     String title,
     String description,
     int totalCourts,
-    int maxPlayers,
-  ) {
+    int maxPlayers, {
+    String? rotationType,
+  }) {
     return api.updateSession(id, {
       "title": title,
       "description": description,
       "totalCourts": totalCourts,
       "maxPlayers": maxPlayers,
+      if (rotationType != null) "rotationType": rotationType,
     });
   }
 
