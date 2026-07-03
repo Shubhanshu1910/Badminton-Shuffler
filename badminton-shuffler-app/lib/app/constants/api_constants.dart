@@ -1,7 +1,7 @@
 class ApiConstants {
   ApiConstants._();
 
-  static const String baseUrl = 'http://localhost:3000/api';
+  static const String baseUrl = 'https://badminton-shuffler-api-production.up.railway.app/api';
 
-  static const String socketUrl ='http://localhost:3000';
+  static const String socketUrl ='https://badminton-shuffler-api-production.up.railway.app';
 }
