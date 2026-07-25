@@ -1,126 +1,109 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../app/router/route_names.dart';
-import '../../../../app/theme/app_colors.dart';
+import '../../../home/presentation/providers/session_provider.dart';
+import '../../../home/presentation/widgets/active_session_card.dart';
+import '../../../home/presentation/widgets/session_card.dart';
 
-class SplashPage extends StatefulWidget {
-  const SplashPage({super.key});
+class SessionsPage
+    extends ConsumerStatefulWidget {
+  const SessionsPage({super.key});
 
   @override
-  State<SplashPage> createState() => _SplashPageState();
+  ConsumerState<SessionsPage>
+      createState() =>
+          _SessionsPageState();
 }
 
-class _SplashPageState extends State<SplashPage> {
-  @override
-  void initState() {
-    super.initState();
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) context.go(RouteNames.home);
-    });
-  }
+class _SessionsPageState
+    extends ConsumerState<SessionsPage> {
+  final searchController =
+      TextEditingController();
+
+  String search = "";
 
   @override
   Widget build(BuildContext context) {
+    final sessions =
+        ref.watch(sessionProvider);
+
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              AppColors.primaryDark,
-              AppColors.primary,
-              AppColors.primaryLight,
-              AppColors.primary400,
-            ],
-            stops: [0.0, 0.4, 0.7, 1.0],
-          ),
-        ),
-        child: Stack(
-          children: [
-            Positioned(
-              top: -80,
-              left: -60,
-              child: Container(
-                width: 300,
-                height: 300,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.08),
+      appBar: AppBar(
+        title: const Text("Sessions"),
+      ),
+      floatingActionButton:
+          FloatingActionButton(
+        child: const Icon(Icons.add),
+        onPressed: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  const AddSessionPage(),
+            ),
+          );
+
+          ref.invalidate(
+              sessionProvider);
+        },
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(
+              sessionProvider);
+        },
+        child: sessions.when(
+          loading: () => const Center(
+              child:
+                  CircularProgressIndicator()),
+          error: (e, _) =>
+              Center(child: Text("$e")),
+          data: (data) {
+            final filtered = data
+                .where(
+                  (e) => e.title
+                      .toLowerCase()
+                      .contains(search),
+                )
+                .toList();
+
+            if (filtered.isEmpty) {
+              return const Center(
+                child: Text(
+                    "No Sessions"),
+              );
+            }
+
+            return ListView(
+              padding:
+                  const EdgeInsets.all(16),
+              children: [
+                TextField(
+                  controller:
+                      searchController,
+                  decoration:
+                      const InputDecoration(
+                    hintText:
+                        "Search Session",
+                    prefixIcon:
+                        Icon(Icons.search),
                   ),
+                  onChanged: (value) {
+                    setState(() {
+                      search =
+                          value.toLowerCase();
+                    });
+                  },
                 ),
-              ),
-            ),
-            Positioned(
-              bottom: -40,
-              right: -40,
-              child: Container(
-                width: 200,
-                height: 200,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.08),
-                  ),
+                const SizedBox(
+                    height: 20),
+                ...filtered.map(
+                  (e) =>
+                      SessionCard(session: e),
                 ),
-              ),
-            ),
-            Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Container(
-                    width: 120,
-                    height: 120,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.25),
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.sports_tennis,
-                      size: 64,
-                      color: Colors.white,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  const Text(
-                    'Badminton\nShuffler',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                      height: 1.1,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Fair Rotation. Every Match.',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.white.withValues(alpha: 0.75),
-                    ),
-                  ),
-                  const SizedBox(height: 60),
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.4),
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );
