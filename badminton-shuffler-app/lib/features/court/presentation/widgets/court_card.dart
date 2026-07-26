@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme/app_colors.dart';
+import '../../../../shared/widgets/animations.dart' show AppPageRoute;
 import '../../data/models/court_model.dart';
 import '../pages/add_court_page.dart';
 import '../providers/court_provider.dart';
@@ -37,14 +39,14 @@ class CourtCard extends ConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
-              icon: const Icon(
+              icon: Icon(
                 Icons.edit,
-                color: Colors.blue,
+                color: AppColors.primary,
               ),
               onPressed: () async {
                 await Navigator.push(
                   context,
-                  MaterialPageRoute(
+                  AppPageRoute(
                     builder: (_) => AddCourtPage(
                       court: court,
                     ),
@@ -57,7 +59,7 @@ class CourtCard extends ConsumerWidget {
             IconButton(
               icon: const Icon(
                 Icons.delete,
-                color: Colors.red,
+                color: AppColors.error,
               ),
               onPressed: () async {
                 final confirm = await showDialog<bool>(

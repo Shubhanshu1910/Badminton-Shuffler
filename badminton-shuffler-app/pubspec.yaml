@@ -47,6 +47,8 @@ dependencies:
 
   socket_io_client: ^3.1.2
 
+  share_plus: ^10.1.4
+
   freezed_annotation: ^3.0.0
 
   json_annotation: ^4.9.0
@@ -71,3 +73,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/icon/app_icon.ico"

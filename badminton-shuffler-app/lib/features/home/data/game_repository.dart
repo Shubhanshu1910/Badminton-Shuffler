@@ -21,11 +21,13 @@ class GameRepository {
 
   Future<void> finishGame(
     String id,
-    int winner,
-  ) {
+    int winner, {
+    List<Map<String, int>>? games,
+  }) {
     return api.finishGame(
       id,
       winner,
+      games: games,
     );
   }
 }

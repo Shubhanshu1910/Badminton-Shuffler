@@ -20,9 +20,9 @@ class PlayerMatchModel {
     final player = json["player"] as Map<String, dynamic>?;
 
     return PlayerMatchModel(
-      id: player?["id"] ?? json["playerId"] ?? "",
-      name: player?["name"] ?? "",
-      skillLevel: player?["skillLevel"] ?? 0,
+      id: player?["id"] ?? json["playerId"] ?? json["id"] ?? "",
+      name: player?["name"] ?? json["name"] ?? "",
+      skillLevel: player?["skillLevel"] ?? json["skillLevel"] ?? 0,
       team: json["team"] ?? 0,
       position: json["position"] ?? 0,
     );

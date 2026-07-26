@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../shared/widgets/animations.dart';
 import '../providers/court_provider.dart';
 import '../widgets/court_card.dart';
-import 'add_court_page.dart'; // <-- Add this import
+import 'add_court_page.dart';
 
 class CourtsPage extends ConsumerWidget {
   const CourtsPage({super.key});
@@ -22,7 +23,7 @@ class CourtsPage extends ConsumerWidget {
         onPressed: () async {
           await Navigator.push(
             context,
-            MaterialPageRoute(
+            AppPageRoute(
               builder: (_) => const AddCourtPage(),
             ),
           );
@@ -32,8 +33,15 @@ class CourtsPage extends ConsumerWidget {
       ),
 
       body: courts.when(
-        loading: () => const Center(
-          child: CircularProgressIndicator(),
+        loading: () => ListView(
+          padding: const EdgeInsets.all(12),
+          children: List.generate(
+            5,
+            (_) => const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6),
+              child: SkeletonBox(height: 72),
+            ),
+          ),
         ),
         error: (e, _) => Center(
           child: Text("$e"),
@@ -48,8 +56,9 @@ class CourtsPage extends ConsumerWidget {
           return ListView.builder(
             itemCount: data.length,
             itemBuilder: (_, index) {
-              return CourtCard(
-                court: data[index],
+              return FadeSlideIn(
+                delay: AppMotion.stagger * (index < 8 ? index : 8),
+                child: CourtCard(court: data[index]),
               );
             },
           );

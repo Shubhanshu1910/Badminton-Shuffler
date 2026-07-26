@@ -29,12 +29,14 @@ class GameApi {
 
   Future<void> finishGame(
     String matchId,
-    int winner,
-  ) async {
+    int winner, {
+    List<Map<String, int>>? games,
+  }) async {
     await dio.post(
       "/game/$matchId/finish",
       data: {
-        "winner": winner,
+        if (games == null) "winner": winner,
+        if (games != null) "games": games,
       },
     );
   }

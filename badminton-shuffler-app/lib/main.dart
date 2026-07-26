@@ -8,7 +8,7 @@ void main() {
   SocketService.instance.connect();
   runApp(
   const ProviderScope(
-    child: BadmintonShufflerApp(),
+    child: MatchOrbitApp(),
   ),
 );
 }

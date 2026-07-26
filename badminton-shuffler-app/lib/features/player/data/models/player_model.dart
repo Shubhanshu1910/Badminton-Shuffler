@@ -3,6 +3,7 @@ class PlayerModel {
   final String name;
   final String? phone;
   final int skillLevel;
+  final String? skill;
   final int gamesPlayed;
   final int gamesWon;
   final int gamesLost;
@@ -13,6 +14,7 @@ class PlayerModel {
     required this.name,
     this.phone,
     required this.skillLevel,
+    this.skill,
     required this.gamesPlayed,
     required this.gamesWon,
     required this.gamesLost,
@@ -25,11 +27,12 @@ class PlayerModel {
       id: json['id'],
       name: json['name'],
       phone: json['phone'],
-      skillLevel: json['skillLevel'],
-      gamesPlayed: json['gamesPlayed'],
-      gamesWon: json['gamesWon'],
-      gamesLost: json['gamesLost'],
-      gamesWaited: json['gamesWaited'],
+      skillLevel: json['skillLevel'] ?? 3,
+      skill: json['skill'],
+      gamesPlayed: json['gamesPlayed'] ?? 0,
+      gamesWon: json['gamesWon'] ?? 0,
+      gamesLost: json['gamesLost'] ?? 0,
+      gamesWaited: json['gamesWaited'] ?? 0,
     );
   }
 }

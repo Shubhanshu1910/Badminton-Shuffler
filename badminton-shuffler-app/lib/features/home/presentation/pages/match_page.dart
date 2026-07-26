@@ -1,203 +1,322 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/services/socket_service.dart';
-import '../../data/models/round_response.dart';
+import '../../../../app/theme/app_colors.dart';
+import '../../../../shared/utils/error_utils.dart';
+import '../../../../shared/widgets/animations.dart';
+import '../../../../shared/widgets/empty_state.dart';
+import '../../../../shared/widgets/error_retry_widget.dart';
+import '../../../../shared/widgets/match_duration_selector.dart';
+import '../../../../shared/widgets/primary_button.dart';
 import '../../data/models/session_model.dart';
+import '../providers/game_provider.dart';
 import '../providers/session_provider.dart';
-import '../widgets/match_card.dart';
+import '../widgets/court_match_card.dart';
+import 'leaderboard_page.dart';
+import 'live_match_page.dart';
+import 'manual_teams_page.dart';
 
 class MatchPage extends ConsumerStatefulWidget {
   final SessionModel session;
 
-  const MatchPage({
-    super.key,
-    required this.session,
-  });
+  const MatchPage({super.key, required this.session});
 
   @override
-  ConsumerState<MatchPage> createState() =>
-      _MatchPageState();
+  ConsumerState<MatchPage> createState() => _MatchPageState();
 }
 
-class _MatchPageState
-    extends ConsumerState<MatchPage> {
-
-  late Future<RoundResponse> _roundFuture;
-
-  @override
-  void initState() {
-    super.initState();
-
-    final repo = ref.read(
-      sessionRepositoryProvider,
-    );
-
-    // Generate only once
-    _roundFuture = repo.getCurrentRound(
-  widget.session.id,
-);
-
-    SocketService.instance.joinSession(
-      widget.session.id,
-      "Player",
-    );
-
-    SocketService.instance.onRoundGenerated((data) {
-      debugPrint("Round Generated");
-
-      if (mounted) {
-        setState(() {
-          _roundFuture = ref
-              .read(sessionRepositoryProvider)
-              .getCurrentRound(
-                widget.session.id,
-              );
-        });
-      }
-    });
-
-    SocketService.instance.onScoreUpdated((data) {
-      debugPrint("Score Updated");
-
-      if (mounted) {
-        setState(() {
-        _roundFuture = ref
-              .read(sessionRepositoryProvider)
-              .getCurrentRound(
-                widget.session.id,
-              );
-        });
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    SocketService.instance.socket.off(
-      "round-generated",
-    );
-
-    SocketService.instance.socket.off(
-      "score-updated",
-    );
-
-    super.dispose();
-  }
+class _MatchPageState extends ConsumerState<MatchPage> {
+  bool starting = false;
+  bool shuffling = false;
 
   @override
   Widget build(BuildContext context) {
+    final sessionId = widget.session.id;
+    final roundAsync = ref.watch(currentRoundProvider(sessionId));
+    final matchStarted = ref.watch(matchStartedProvider(sessionId));
+    final duration = ref.watch(sessionMatchDurationProvider(sessionId));
+
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(
-          "Round ${widget.session.currentRound + 1}",
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Generate match'),
+            Text(
+              'Round ${widget.session.currentRound > 0 ? widget.session.currentRound : 1}',
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w400,
+                color: AppColors.gray400,
+              ),
+            ),
+          ],
         ),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.leaderboard),
+            tooltip: 'Leaderboard',
+            onPressed: () => Navigator.push(
+              context,
+              AppPageRoute(
+                builder: (_) => LeaderboardPage(sessionId: widget.session.id),
+              ),
+            ),
+          ),
+        ],
       ),
-      body: FutureBuilder<RoundResponse>(
-        future: _roundFuture,
-        builder: (context, snapshot) {
-
-          if (snapshot.connectionState ==
-              ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(),
+      body: roundAsync.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => ErrorRetryWidget(
+          message: friendlyErrorMessage(e),
+          onRetry: () =>
+              ref.read(currentRoundProvider(sessionId).notifier).refreshRound(),
+        ),
+        data: (round) {
+          if (round == null) {
+            return EmptyState(
+              icon: Icons.sports_tennis,
+              title: 'No round available yet',
+              subtitle: matchStarted
+                  ? 'Waiting for next round…'
+                  : 'Start the session to generate the first round',
             );
           }
-
-          if (snapshot.hasError) {
-            return Center(
-              child: Text(
-                snapshot.error.toString(),
-              ),
-            );
-          }
-
-          if (!snapshot.hasData) {
-            return const Center(
-              child: Text(
-                "No Round Found",
-              ),
-            );
-          }
-
-          final round = snapshot.data!;
 
           return RefreshIndicator(
-            onRefresh: () async {
-              final repo = ref.read(
-                sessionRepositoryProvider,
-              );
-
-              setState(() {
-                _roundFuture = repo.getCurrentRound(
-                              widget.session.id,
-                            );
-              });
-
-              await _roundFuture;
-            },
+            onRefresh: () =>
+                ref.read(currentRoundProvider(sessionId).notifier).refreshRound(),
             child: ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(20),
               children: [
-
                 Text(
-                  "Round ${round.round.roundNumber}",
+                  'Shuffled fairly · Round ${round.round.roundNumber}',
                   style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 14,
+                    color: AppColors.gray400,
                   ),
                 ),
-
+                const SizedBox(height: 16),
+                ...staggeredColumn([
+                  for (final match in round.matches)
+                    CourtMatchCard(match: match),
+                ]),
+                const SizedBox(height: 8),
+                QueueSection(
+                  players: round.waitingPlayers,
+                  waitingCount: round.waitingCount,
+                  onPlayerTap: matchStarted
+                      ? null
+                      : (p) => _changeAvailability(sessionId, p.id, p.name),
+                ),
+                const SizedBox(height: 24),
+                MatchDurationSelector(
+                  selected: duration,
+                  onChanged: (d) => ref
+                      .read(sessionMatchDurationProvider(sessionId).notifier)
+                      .state = d,
+                ),
                 const SizedBox(height: 20),
-
-                ...round.matches.map(
-                  (match) => MatchCard(
-                    match: match,
-                  ),
-                ),
-
-                const SizedBox(height: 30),
-
-                Text(
-                  "Waiting Players (${round.waitingPlayers.length})",
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-
-                const SizedBox(height: 12),
-
-                if (round.waitingPlayers.isEmpty)
-                  const Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Center(
-                        child: Text(
-                          "No Waiting Players",
+                if (!matchStarted) ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: shuffling
+                              ? null
+                              : () => _shuffleAgain(sessionId),
+                          icon: shuffling
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Icon(Icons.shuffle),
+                          label: const Text('Shuffle Again'),
                         ),
                       ),
-                    ),
-                  )
-                else
-                  ...round.waitingPlayers.map(
-                    (player) => Card(
-                      child: ListTile(
-                        leading: const CircleAvatar(
-                          child: Icon(Icons.person),
-                        ),
-                        title: Text(player.name),
-                        subtitle: Text(
-                          "Skill ${player.skillLevel}",
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () => _pickTeams(),
+                          icon: const Icon(Icons.group_add),
+                          label: const Text('Pick Teams'),
                         ),
                       ),
-                    ),
+                    ],
                   ),
+                  const SizedBox(height: 12),
+                ],
+                PrimaryButton(
+                  label: matchStarted ? 'Resume Live Match' : 'Start Match',
+                  icon: Icons.play_arrow,
+                  loading: starting,
+                  onPressed: matchStarted
+                      ? () => _resumeLive(sessionId, duration)
+                      : () => _startMatch(sessionId, duration),
+                ),
               ],
             ),
           );
         },
       ),
     );
+  }
+
+  Future<void> _shuffleAgain(String sessionId) async {
+    if (shuffling) return;
+    setState(() => shuffling = true);
+    try {
+      await ref.read(currentRoundProvider(sessionId).notifier).reshuffle();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Round reshuffled')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyErrorMessage(e))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => shuffling = false);
+    }
+  }
+
+  Future<void> _pickTeams() async {
+    await Navigator.push(
+      context,
+      AppPageRoute(
+        builder: (_) => ManualTeamsPage(session: widget.session),
+      ),
+    );
+  }
+
+  Future<void> _changeAvailability(
+    String sessionId,
+    String playerId,
+    String playerName,
+  ) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                playerName,
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.check_circle, color: AppColors.success),
+              title: const Text('Available'),
+              onTap: () => Navigator.pop(context, 'AVAILABLE'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.pause_circle, color: AppColors.warning),
+              title: const Text('Resting'),
+              onTap: () => Navigator.pop(context, 'RESTING'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.exit_to_app, color: AppColors.error),
+              title: const Text('Left session'),
+              onTap: () => Navigator.pop(context, 'LEFT'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (choice == null) return;
+
+    try {
+      await ref
+          .read(sessionRepositoryProvider)
+          .setPlayerAvailability(sessionId, playerId, choice);
+      await ref.read(currentRoundProvider(sessionId).notifier).refreshRound();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyErrorMessage(e))),
+        );
+      }
+    }
+  }
+
+  Future<void> _resumeLive(String sessionId, Duration duration) async {
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      AppPageRoute(
+        builder: (_) => LiveMatchPage(
+          session: widget.session,
+          matchDuration: duration,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _startMatch(String sessionId, Duration duration) async {
+    if (starting) return;
+
+    setState(() => starting = true);
+
+    try {
+      final gameRepo = ref.read(gameRepositoryProvider);
+      final round = ref.read(currentRoundProvider(sessionId)).valueOrNull;
+
+      if (round != null) {
+        for (final match in round.matches) {
+          try {
+            await gameRepo.startGame(match.matchId);
+          } catch (_) {
+            // Match may already be started — continue
+          }
+        }
+      }
+
+      ref.read(matchStartedProvider(sessionId).notifier).state = true;
+      ref.read(endedMatchIdsProvider(sessionId).notifier).state = {};
+      // This session is now ACTIVE, so its players/courts are busy elsewhere.
+      ref.invalidate(busyResourcesProvider);
+      // Anchor the countdown to a fixed end-time so it survives navigation
+      // (leaving/returning to the live screen no longer resets the timer).
+      ref.read(matchDeadlineProvider(sessionId).notifier).state =
+          DateTime.now().add(duration);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Match started · ${duration.inMinutes} min timer',
+            ),
+          ),
+        );
+        Navigator.push(
+          context,
+          AppPageRoute(
+            builder: (_) => LiveMatchPage(
+              session: widget.session,
+              matchDuration: duration,
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyErrorMessage(e))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => starting = false);
+    }
   }
 }

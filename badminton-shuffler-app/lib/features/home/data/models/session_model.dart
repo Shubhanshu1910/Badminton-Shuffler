@@ -6,6 +6,10 @@ class SessionModel {
   final int totalCourts;
   final int maxPlayers;
   final int currentRound;
+  final String rotationType;
+  final String gameMode;
+  final String scoringMode;
+  final String skillMode;
 
   SessionModel({
     required this.id,
@@ -15,11 +19,19 @@ class SessionModel {
     required this.totalCourts,
     required this.maxPlayers,
     required this.currentRound,
+    this.rotationType = 'ROUND_ROBIN',
+    this.gameMode = 'DOUBLES',
+    this.scoringMode = 'SIMPLE',
+    this.skillMode = 'NONE',
   });
 
-  factory SessionModel.fromJson(
-    Map<String, dynamic> json,
-  ) {
+  bool get isFcfs => rotationType.toUpperCase() == 'FCFS';
+
+  bool get isSingles => gameMode.toUpperCase() == 'SINGLES';
+
+  bool get isDetailedScoring => scoringMode.toUpperCase() == 'DETAILED';
+
+  factory SessionModel.fromJson(Map<String, dynamic> json) {
     return SessionModel(
       id: json["id"],
       title: json["title"] ?? "",
@@ -28,6 +40,10 @@ class SessionModel {
       totalCourts: json["totalCourts"] ?? 0,
       maxPlayers: json["maxPlayers"] ?? 0,
       currentRound: json["currentRound"] ?? 0,
+      rotationType: json["rotationType"] ?? "ROUND_ROBIN",
+      gameMode: json["gameMode"] ?? "DOUBLES",
+      scoringMode: json["scoringMode"] ?? "SIMPLE",
+      skillMode: json["skillMode"] ?? "NONE",
     );
   }
 }

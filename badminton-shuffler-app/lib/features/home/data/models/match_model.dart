@@ -4,6 +4,7 @@ class MatchModel {
   final String matchId;
   final String courtId;
   final int courtNumber;
+  final String? status;
 
   final List<PlayerMatchModel> teamA;
   final List<PlayerMatchModel> teamB;
@@ -16,36 +17,40 @@ class MatchModel {
     required this.teamA,
     required this.teamB,
     required this.players,
+    this.status,
   });
 
-  factory MatchModel.fromJson(
-    Map<String, dynamic> json,
-  ) {
-    final players =
-        (json["players"] as List? ?? [])
-            .map(
-              (e) => PlayerMatchModel.fromJson(e),
-            )
-            .toList();
+  bool get isCompleted => status?.toUpperCase() == 'COMPLETED';
+
+  factory MatchModel.fromJson(Map<String, dynamic> json) {
+    List<PlayerMatchModel> parseTeam(List? list, int team) {
+      return (list ?? []).map((e) {
+        final map = Map<String, dynamic>.from(e as Map);
+        map['team'] ??= team;
+        return PlayerMatchModel.fromJson(map);
+      }).toList();
+    }
+
+    final players = (json['players'] as List? ?? [])
+        .map((e) => PlayerMatchModel.fromJson(e as Map<String, dynamic>))
+        .toList();
+
+    final teamAJson = json['teamA'] as List?;
+    final teamBJson = json['teamB'] as List?;
 
     return MatchModel(
-      matchId: json["matchId"] ?? json["id"],
-      courtId: json["courtId"],
-
+      matchId: json['matchId'] ?? json['id'],
+      courtId: json['courtId'],
       courtNumber:
-          json["courtNumber"] ??
-              json["court"]?["courtNumber"] ??
-              0,
-
+          json['courtNumber'] ?? json['court']?['courtNumber'] ?? 0,
+      status: json['status'],
       players: players,
-
-      teamA: players
-          .where((e) => e.team == 1)
-          .toList(),
-
-      teamB: players
-          .where((e) => e.team == 2)
-          .toList(),
+      teamA: teamAJson != null
+          ? parseTeam(teamAJson, 1)
+          : players.where((e) => e.team == 1).toList(),
+      teamB: teamBJson != null
+          ? parseTeam(teamBJson, 2)
+          : players.where((e) => e.team == 2).toList(),
     );
   }
 }
